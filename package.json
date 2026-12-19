@@ -1,0 +1,193 @@
+{
+  "name": "lapidarius",
+  "displayName": "Lapidarius",
+  "description": "Visual memory of what you asked your AI: every prompt, the files it shaped and how, across sessions.",
+  "version": "0.1.0",
+  "publisher": "lapidarius",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Visualization",
+    "AI"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "node .venv/node_modules/typescript/bin/tsc -p .",
+    "test": "node --test \"test/*.test.ts\"",
+    "package": "node esbuild.mjs && node .venv/node_modules/@vscode/vsce/vsce package --no-dependencies --allow-missing-repository --readme-path docs/GUIDE.md"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "lapidarius",
+          "title": "Lapidarius",
+          "icon": "media/icons/lapidarius.svg"
+        }
+      ]
+    },
+    "views": {
+      "lapidarius": [
+        {
+          "id": "lapidarius.workshop",
+          "name": "Workshop"
+        },
+        {
+          "id": "lapidarius.sessions",
+          "name": "Sessions"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "lapidarius.workshop",
+        "contents": "Lapidarius records every prompt you give Claude Code in this workspace and shows how each one shaped your files. Each workspace folder is a block; all of them share one memory.\n[Enable Lapidarius in this workspace](command:lapidarius.enable)",
+        "when": "!lapidarius.enabled"
+      },
+      {
+        "view": "lapidarius.workshop",
+        "contents": "No prompts recorded yet. Ask Claude Code something in this project and it will appear here.\n[Open timeline](command:lapidarius.openTimeline)",
+        "when": "lapidarius.enabled"
+      }
+    ],
+    "commands": [
+      {
+        "command": "lapidarius.enable",
+        "title": "Enable in this workspace",
+        "category": "Lapidarius"
+      },
+      {
+        "command": "lapidarius.openTimeline",
+        "title": "Open timeline",
+        "category": "Lapidarius",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "lapidarius.openPiece",
+        "title": "Show Lapidarius timeline",
+        "category": "Lapidarius"
+      },
+      {
+        "command": "lapidarius.filter",
+        "title": "Filter by type",
+        "category": "Lapidarius",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "lapidarius.retrySummaries",
+        "title": "Retry pending summaries",
+        "category": "Lapidarius"
+      },
+      {
+        "command": "lapidarius.copyStrike",
+        "title": "Copy prompt for AI",
+        "category": "Lapidarius",
+        "icon": "$(copy)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "lapidarius.openTimeline",
+          "when": "view == lapidarius.workshop",
+          "group": "navigation@1"
+        },
+        {
+          "command": "lapidarius.filter",
+          "when": "view == lapidarius.workshop || view == lapidarius.sessions",
+          "group": "navigation@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "lapidarius.openPiece",
+          "when": "lapidarius.enabled && !explorerResourceIsFolder",
+          "group": "navigation@90"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "lapidarius.openPiece",
+          "when": "lapidarius.enabled"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "lapidarius.openPiece",
+          "when": "lapidarius.enabled"
+        },
+        {
+          "command": "lapidarius.copyStrike",
+          "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "lapidarius.copyStrike",
+          "when": "(view == lapidarius.sessions || view == lapidarius.workshop) && viewItem == strike",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Lapidarius",
+      "properties": {
+        "lapidarius.claudePath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to the `claude` executable used to write the summaries (with the Haiku model). Empty: search `PATH` and then the Claude Code extension for VS Code."
+        },
+        "lapidarius.nodePath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to the `node` executable that Claude Code hooks use. Empty: `node` from `PATH`."
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "lapidarius.blueprint",
+        "description": "Blueprint (slate blue): prompts sent in plan mode (/plan).",
+        "defaults": { "dark": "#5C93D6", "light": "#2E6BB0", "highContrast": "#8DB8EC", "highContrastLight": "#1F5596" }
+      },
+      {
+        "id": "lapidarius.hammer",
+        "description": "Hammer (terracotta): the file a prompt targeted directly.",
+        "defaults": { "dark": "#D7683D", "light": "#B4502A", "highContrast": "#F08A5E", "highContrastLight": "#933E1C" }
+      },
+      {
+        "id": "lapidarius.chisel",
+        "description": "Chisel (bronze verdigris): files a prompt changed as a side effect.",
+        "defaults": { "dark": "#2EA88A", "light": "#0E8A70", "highContrast": "#5ED3B4", "highContrastLight": "#0A6B57" }
+      },
+      {
+        "id": "lapidarius.question",
+        "description": "Question (stone): informational prompts with no file changes.",
+        "defaults": { "dark": "#A39A8F", "light": "#756D64", "highContrast": "#C9C1B6", "highContrastLight": "#59524A" }
+      },
+      {
+        "id": "lapidarius.create",
+        "description": "Intent \"create\" (laurel green).",
+        "defaults": { "dark": "#749A30", "light": "#4C8C3C", "highContrast": "#749A30", "highContrastLight": "#4C8C3C" }
+      },
+      {
+        "id": "lapidarius.fix",
+        "description": "Intent \"fix\" (Pompeian red).",
+        "defaults": { "dark": "#E86C8E", "light": "#A6273A", "highContrast": "#E86C8E", "highContrastLight": "#A6273A" }
+      },
+      {
+        "id": "lapidarius.adjust",
+        "description": "Intent \"adjust\" (imperial purple).",
+        "defaults": { "dark": "#8A86E2", "light": "#6E5AA8", "highContrast": "#8A86E2", "highContrastLight": "#6E5AA8" }
+      }
+    ]
+  }
+}

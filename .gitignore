@@ -1,0 +1,7 @@
+# Entorno aislado: solo se versiona la lista de dependencias.
+.venv/*
+!.venv/package.json
+!.venv/package-lock.json
+
+dist/
+*.vsix

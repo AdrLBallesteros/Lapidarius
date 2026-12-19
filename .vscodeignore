@@ -1,0 +1,17 @@
+.venv/**
+.vscode/**
+.claude/**
+.lapidarius/**
+src/**
+webview/**
+test/**
+scripts/**
+**/*.map
+esbuild.mjs
+tsconfig.json
+AGENTS.md
+CLAUDE.md
+.gitignore
+media/readme/**
+README.md
+docs/**

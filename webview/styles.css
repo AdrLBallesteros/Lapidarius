@@ -1,0 +1,471 @@
+:root {
+  /* Lapidarius palette (see README): theme colors contributed in package.json, so each theme gets its own step. */
+  --blueprint: var(--vscode-lapidarius-blueprint, #5c93d6);
+  --hammer: var(--vscode-lapidarius-hammer, #d7683d);
+  --chisel: var(--vscode-lapidarius-chisel, #2ea88a);
+  --question: var(--vscode-lapidarius-question, #a39a8f);
+  --create: var(--vscode-lapidarius-create, #749a30);
+  --fix: var(--vscode-lapidarius-fix, #e86c8e);
+  --adjust: var(--vscode-lapidarius-adjust, #8a86e2);
+  --border: var(--vscode-widget-border, var(--vscode-panel-border, rgba(128, 128, 128, 0.35)));
+  --card-bg: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.08));
+  --dim: var(--vscode-descriptionForeground);
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.icon {
+  vertical-align: middle;
+  flex: none;
+}
+
+/* ── Header ── */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 24px;
+  background: var(--vscode-editor-background);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  font-weight: 700;
+  font-size: 1.15em;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  color: var(--dim);
+}
+.crumbs .current {
+  color: var(--vscode-foreground);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.legend {
+  display: flex;
+  gap: 12px;
+  color: var(--dim);
+  font-size: 0.9em;
+}
+
+main {
+  padding: 16px 24px 48px;
+  max-width: 1100px;
+}
+
+h1 {
+  font-size: 1.5em;
+  margin: 0;
+  font-weight: 600;
+}
+h2 {
+  font-size: 1.05em;
+  margin: 28px 0 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+h3 {
+  margin: 0 0 6px;
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.lead {
+  color: var(--dim);
+  margin: 4px 0 16px;
+}
+.empty {
+  color: var(--dim);
+  font-style: italic;
+  padding: 24px 0;
+}
+.dim {
+  color: var(--dim);
+}
+
+.link {
+  color: var(--vscode-textLink-foreground);
+}
+.link:hover {
+  text-decoration: underline;
+}
+.btn {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  padding: 4px 10px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.card {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+details.card summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--vscode-font-family);
+  margin: 6px 0 0;
+}
+
+.chip {
+  display: inline-block;
+  font-size: 0.8em;
+  padding: 1px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin-left: 6px;
+}
+.i-create { border-color: var(--create); }
+.i-fix { border-color: var(--fix); }
+.i-adjust { border-color: var(--adjust); }
+.fix-text { color: var(--fix); }
+.chip.pending { border-style: dashed; color: var(--dim); }
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--dim);
+  font-size: 0.9em;
+}
+.asked {
+  font-size: 1.1em;
+  font-weight: 600;
+  margin: 6px 0 2px;
+}
+.did {
+  color: var(--dim);
+  margin-top: 4px;
+}
+.fixes {
+  display: block;
+  margin-top: 6px;
+  color: var(--fix);
+}
+.lines .add { color: var(--create); }
+.lines .del { color: var(--fix); }
+
+/* ── Stats ── */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.stat {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px 14px;
+}
+.stat .num {
+  font-size: 1.8em;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stat .lbl {
+  color: var(--dim);
+  text-transform: uppercase;
+  font-size: 0.8em;
+  letter-spacing: 0.06em;
+}
+.breakdown {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+  color: var(--dim);
+}
+
+/* ── Filters ── */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+.toggle {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 3px 10px;
+  opacity: 0.45;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.toggle.on {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15));
+}
+.sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+  margin: 0 4px;
+}
+.search {
+  flex: 1;
+  min-width: 160px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, var(--border));
+  padding: 4px 8px;
+  border-radius: 3px;
+}
+
+/* ── General timeline ── */
+.timeline {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  padding: 8px 0 14px;
+  scroll-snap-type: x proximity;
+}
+.day {
+  flex: none;
+  padding: 0 14px;
+  border-left: 1px dashed var(--border);
+  scroll-snap-align: start;
+}
+.day-label {
+  font-size: 0.8em;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+.day-sessions {
+  display: flex;
+  gap: 12px;
+}
+.session {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+  padding: 6px 8px;
+  border-radius: 20px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+}
+.node {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  background: var(--vscode-editor-background);
+  transition: transform 0.12s ease;
+  position: relative;
+}
+.node::after {
+  /* intent dot under the icon */
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: transparent;
+}
+.node.i-create::after { background: var(--create); }
+.node.i-fix::after { background: var(--fix); }
+.node.i-adjust::after { background: var(--adjust); }
+.node.c-blueprint { border-color: var(--blueprint); }
+.node.c-hammer { border-color: var(--hammer); }
+.node.c-chisel { border-color: var(--chisel); }
+.node.c-question { border-color: var(--question); }
+.node:hover,
+.node.active {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 3px var(--vscode-focusBorder);
+}
+.preview {
+  text-align: left;
+  border-left: 4px solid var(--hammer);
+}
+.preview:hover {
+  border-color: var(--vscode-focusBorder);
+}
+.pieces-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+  color: var(--dim);
+}
+
+/* ── Pieces map ── */
+.map {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.2fr) minmax(120px, 1fr) 50px minmax(160px, 1.5fr);
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+.row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.row .path {
+  font-family: var(--vscode-editor-font-family);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.12);
+}
+.seg.hammer { background: var(--hammer); }
+.seg.chisel { background: var(--chisel); }
+.row .count {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.row .last {
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Piece: vertical timeline ── */
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.path-big {
+  font-family: var(--vscode-editor-font-family);
+  word-break: break-all;
+}
+.vertical {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+}
+.step {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 8px;
+  position: relative;
+}
+.step::before {
+  /* the thread joining the strikes */
+  content: '';
+  position: absolute;
+  left: 19px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+.step:first-child::before { top: 24px; }
+.step:last-child::before { bottom: calc(100% - 24px); }
+.rail {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-top: 12px;
+  border-radius: 50%;
+  background: var(--vscode-editor-background);
+  border: 2px solid var(--border);
+}
+.step.c-hammer .rail { border-color: var(--hammer); }
+.step.c-chisel .rail { border-color: var(--chisel); }
+.step-card:hover {
+  border-color: var(--vscode-focusBorder);
+}
+.step.c-chisel .asked {
+  font-weight: 500;
+  font-size: 1em;
+}
+
+/* ── Strike ── */
+.strike-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.highlight {
+  border-left: 4px solid var(--hammer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node { transition: none; }
+}
