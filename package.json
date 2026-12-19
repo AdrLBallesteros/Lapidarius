@@ -5,6 +5,14 @@
   "version": "0.1.0",
   "publisher": "lapidarius",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AdrLBallesteros/Lapidarius.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AdrLBallesteros/Lapidarius/issues"
+  },
+  "homepage": "https://github.com/AdrLBallesteros/Lapidarius#readme",
   "private": true,
   "engines": {
     "vscode": "^1.95.0"
@@ -22,7 +30,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "node .venv/node_modules/typescript/bin/tsc -p .",
     "test": "node --test \"test/*.test.ts\"",
-    "package": "node esbuild.mjs && node .venv/node_modules/@vscode/vsce/vsce package --no-dependencies --allow-missing-repository --readme-path docs/GUIDE.md"
+    "package": "node esbuild.mjs && node .venv/node_modules/@vscode/vsce/vsce package --no-dependencies --readme-path docs/GUIDE.md"
   },
   "contributes": {
     "viewsContainers": {
