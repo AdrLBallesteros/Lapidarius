@@ -22,10 +22,23 @@ export function autoWork(md: string | undefined): number | undefined {
   return m ? Number(m[1] ?? 0) : undefined;
 }
 
-/** True when there is no section yet, or at least `every` work strikes happened since it was generated. */
-export function needsRefresh(md: string | undefined, workCount: number, every = 10): boolean {
-  const last = autoWork(md);
-  return last === undefined || workCount - last >= every;
+export interface DescriptionSection {
+  title: string; // '' for the text before the first "## " heading
+  lines: string[];
+}
+
+/** The description split on its "## " headings, without blank lines, for the panel to style each part. */
+export function descriptionSections(md: string): DescriptionSection[] {
+  const out: DescriptionSection[] = [];
+  for (const line of md.split(/\r?\n/)) {
+    const h = /^##\s+(.*)$/.exec(line);
+    if (h) out.push({ title: h[1].trim(), lines: [] });
+    else if (line.trim()) {
+      if (!out.length) out.push({ title: '', lines: [] });
+      out[out.length - 1].lines.push(line.trim());
+    }
+  }
+  return out;
 }
 
 /** The description as people and Claude should read it: without the marker lines. */

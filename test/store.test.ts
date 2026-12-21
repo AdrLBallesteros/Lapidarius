@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { appendStrike, lapDir, readJsonl, readStrikes, strikesPath } from '../src/core/store.ts';
+import { appendStrike, backfillPlans, lapDir, readJsonl, readStrikes, strikesPath } from '../src/core/store.ts';
 import type { Strike } from '../src/core/types.ts';
 import { tempProject } from './helpers.ts';
 
@@ -44,4 +44,18 @@ test('several processes writing at once do not interleave lines', () => {
     assert.equal(raw.length, 400);
     assert.equal(readJsonl(file).length, 400);
   });
+});
+
+test('old plans get their Markdown file once, redacted, and the strike records it', () => {
+  const mem = lapDir(tempProject());
+  appendStrike(mem, { ...strike('old', 1, 'Plan it'), kind: 'blueprint', plan: '# Old plan\ntoken = "abcdefgh1234"' });
+  appendStrike(mem, strike('q', 2));
+  assert.equal(backfillPlans(mem), 1);
+  const [old, q] = readStrikes(mem);
+  assert.match(old.planFile ?? '', /^plans\/\d{4}-\d{2}-\d{2}-old-plan\.md$/);
+  assert.equal(q.planFile, undefined);
+  const md = fs.readFileSync(path.join(mem, old.planFile!), 'utf8');
+  assert.match(md, /# Old plan/);
+  assert.doesNotMatch(md, /abcdefgh1234/);
+  assert.equal(backfillPlans(mem), 0);
 });

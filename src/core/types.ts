@@ -33,6 +33,8 @@ export interface Strike {
   asked: string; // short summary of what the user asked, in the prompt's language
   did: string; // short summary of what the AI did, in the AI's reply language
   plan?: string; // plan text, if ExitPlanMode was used
+  planFile?: string; // the plan as Markdown, relative to the memory folder ("plans/<date>-<slug>.md")
+  planSteps?: string[]; // short bullets on the changes the plan proposes (from the summarizer)
   pieces: PieceChange[];
   summaryState: SummaryState;
 }

@@ -13,11 +13,11 @@ import { diffLines, lineOf } from '../core/diff.ts';
 import { isIgnored, readIgnore } from '../core/ignore.ts';
 import { blockOf, loadProject, pieceId, readBlocks, relToBlock, type Block } from '../core/project.ts';
 import { MASK, redact } from '../core/redact.ts';
-import { appendEvent, appendStrike, lapDir, logError, readEvents, writeTrace } from '../core/store.ts';
+import { appendEvent, appendStrike, lapDir, logError, readEvents, writePlan, writeTrace } from '../core/store.ts';
 import { buildStrike } from '../core/strike.ts';
 import type { HookEvent, Hunk } from '../core/types.ts';
-import { descriptionPath, maybeRefreshDescription, refreshDescription } from './description.ts';
-import { launchSummarizer, summarize } from './summarize.ts';
+import { descriptionPath, refreshDescription } from './description.ts';
+import { launchBackground, summarize } from './summarize.ts';
 
 // A snapshot bigger than this is not kept: the Write is recorded as a full rewrite.
 const MAX_SNAPSHOT = 512 * 1024;
@@ -32,7 +32,9 @@ export interface HookInput {
   prompt?: string;
   tool_name?: string;
   tool_input?: Record<string, unknown>;
+  tool_response?: unknown; // PostToolUse: what the tool returned
   last_assistant_message?: string;
+  source?: string; // SessionStart: startup, resume, clear or compact
 }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -87,6 +89,8 @@ export interface HookOptions {
   memory?: string;
   /** Called with every closed strike. By default it launches the summarizer in the background. */
   onStrike?: (mem: string, strikeId: string) => void;
+  /** Called when a session starts. By default it refreshes the Project description in the background. */
+  onSession?: (mem: string) => void;
 }
 
 /** Handles one hook event and returns what to write to stdout (if anything). */
@@ -116,6 +120,9 @@ export function handleHook(input: HookInput, opts: HookOptions = {}): string | u
 
   switch (event) {
     case 'SessionStart': {
+      // A compaction fires SessionStart in the middle of a session: not a new session.
+      // The context below still carries the current description; the new one serves the panel and the next session.
+      if (input.source !== 'compact') (opts.onSession ?? (m => launchBackground(__filename, '__describe', m)))(mem);
       const project = loadProject(mem);
       return contextOutput(event, projectIndex(project.strikes, visibleDescription(readText(descriptionPath(mem))), 10, blocks));
     }
@@ -156,7 +163,9 @@ export function handleHook(input: HookInput, opts: HookOptions = {}): string | u
 
     case 'PostToolUse': {
       if (tool === 'ExitPlanMode') {
-        appendEvent(mem, sessionId, { t: 'plan', ts, plan: redact(str(toolInput.plan)) });
+        // Claude Code now calls ExitPlanMode with an empty input and returns the plan in its response.
+        const response = input.tool_response && typeof input.tool_response === 'object' ? (input.tool_response as Record<string, unknown>) : {};
+        appendEvent(mem, sessionId, { t: 'plan', ts, plan: redact(str(toolInput.plan) || str(response.plan)) });
         return undefined;
       }
       const at = filePath ? locate(filePath) : undefined;
@@ -175,8 +184,14 @@ export function handleHook(input: HookInput, opts: HookOptions = {}): string | u
       const built = buildStrike(readEvents(mem, sessionId), sessionId);
       if (!built) return undefined;
       writeTrace(mem, built.trace);
+      try {
+        built.strike.planFile = writePlan(mem, built.strike);
+      } catch (err) {
+        // Without its Markdown file the plan stays in the strike: never lose the strike for it.
+        logError('plan', err);
+      }
       appendStrike(mem, built.strike);
-      (opts.onStrike ?? ((m, id) => launchSummarizer(__filename, m, id)))(mem, built.strike.id);
+      (opts.onStrike ?? ((m, id) => launchBackground(__filename, '__summarize', m, id)))(mem, built.strike.id);
       return undefined;
     }
   }
@@ -188,8 +203,6 @@ async function main(): Promise<void> {
   const [cmd, a, b] = args;
   if (cmd === '__summarize') {
     summarize(a, b);
-    // Same background process: keep the Project description up to date every few strikes.
-    maybeRefreshDescription(a);
     return;
   }
   if (cmd === '__describe') {

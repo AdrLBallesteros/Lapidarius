@@ -26,7 +26,7 @@ function workspace() {
     { name: 'B', root: b },
   ]);
   const session = (cwd: string, sessionId = 'ses') => (event: string, extra: Partial<HookInput> = {}) =>
-    handleHook({ hook_event_name: event, session_id: sessionId, cwd, ...extra }, { memory: mem, onStrike: () => {} });
+    handleHook({ hook_event_name: event, session_id: sessionId, cwd, ...extra }, { memory: mem, onStrike: () => {}, onSession: () => {} });
   return { home, a, b, mem, session };
 }
 

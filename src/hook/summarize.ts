@@ -17,6 +17,7 @@ export interface Summary {
   did: string;
   intent?: Intent;
   pieces: Record<string, string>;
+  plan?: string[]; // bullets on the changes the plan proposes
 }
 
 /**
@@ -42,6 +43,7 @@ export function summaryPrompt(strike: Strike, trace: Trace | undefined): string 
       ? '  "intent": "create" (new functionality or files), "fix" (fixing a bug or a previous change) or "adjust" (modify or improve existing behaviour)'
       : '',
     '  "pieces": object mapping each file path to one line (max 15 words) on what changed in it',
+    strike.plan ? '  "plan": array of 3 to 6 short bullets (max 12 words each) on the changes the plan proposes, in the same language as <plan>' : '',
     '<data>',
     `<user_prompt>${strike.prompt}</user_prompt>`,
     strike.plan ? `<plan>${strike.plan.slice(0, 3000)}</plan>` : '',
@@ -81,8 +83,11 @@ export function parseSummary(stdout: string, strike: Strike): Summary | undefine
     }
   }
   const intent = INTENTS.includes(obj.intent as Intent) ? (obj.intent as Intent) : undefined;
+  const plan = Array.isArray(obj.plan) && strike.plan
+    ? obj.plan.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, 6).map(x => redact(x.trim()))
+    : [];
   // The input was already redacted; the reply is redacted too in case the model rebuilt a secret.
-  return { asked: redact(obj.asked.trim()), did: redact(obj.did.trim()), intent, pieces };
+  return { asked: redact(obj.asked.trim()), did: redact(obj.did.trim()), intent, pieces, ...(plan.length ? { plan } : {}) };
 }
 
 export function applySummary(strike: Strike, r: Summary): Strike {
@@ -92,6 +97,7 @@ export function applySummary(strike: Strike, r: Summary): Strike {
     did: r.did,
     intent: strike.pieces.length ? (r.intent ?? strike.intent) : undefined,
     pieces: strike.pieces.map(p => (r.pieces[pieceKey(p)] ? { ...p, summary: r.pieces[pieceKey(p)] } : p)),
+    planSteps: r.plan ?? strike.planSteps,
     summaryState: 'done',
   };
 }
@@ -139,9 +145,9 @@ export function summarize(mem: string, strikeId: string): boolean {
   }
 }
 
-/** Launches the summarizer in the background so Claude is never blocked. */
-export function launchSummarizer(script: string, mem: string, strikeId: string): void {
-  const child = spawn(process.execPath, [script, '__summarize', mem, strikeId], {
+/** Runs an internal command of the hook script (__summarize, __describe) in the background so Claude is never blocked. */
+export function launchBackground(script: string, ...args: string[]): void {
+  const child = spawn(process.execPath, [script, ...args], {
     detached: true,
     stdio: 'ignore',
     windowsHide: true,

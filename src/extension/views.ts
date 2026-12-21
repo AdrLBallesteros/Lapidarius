@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { CLASS_LABEL, ICON, KLASSES, blockName, classCounts, countsText, directPieces, fixedStrike, inBlock, roleIn, strikeClass, subBlocks, timeAgo, workedPieces, type Klass } from '../core/model.ts';
+import { CLASS_LABEL, ICON, KLASSES, blockClassCounts, blockName, classCounts, countsText, directPieces, inBlock, pieceCountsText, strikeClass, subBlocks, timeAgo, workedPieces, type Klass } from '../core/model.ts';
 import type { Strike } from '../core/types.ts';
 import type { Workshop } from './workshop.ts';
 
@@ -29,16 +29,19 @@ function iconPath(extUri: vscode.Uri, klass: Klass): vscode.Uri {
   return vscode.Uri.joinPath(extUri, 'media', 'icons', `${klass}.svg`);
 }
 
-/** Tooltip with what the user asked (the main point) and what the AI did (secondary). */
-export function strikeTooltip(s: Strike, strikes: Strike[]): vscode.MarkdownString {
+/**
+ * Tooltip with what the user asked (the main point) and what the AI did (secondary). Under a
+ * file (Workshop), the class and "AI did" are that file's; elsewhere, the whole prompt's.
+ */
+export function strikeTooltip(s: Strike, piece?: string): vscode.MarkdownString {
   const md = new vscode.MarkdownString(undefined, true);
-  const klass = strikeClass(s);
+  const klass = strikeClass(s, piece);
+  // Older or still pending strikes have no per-file line: fall back to the overall summary.
+  const fileDid = piece && s.pieces.find(p => p.path === piece)?.summary;
+  const did = fileDid || s.did;
   md.appendMarkdown(`**${ICON[klass]} ${CLASS_LABEL[klass]}${s.intent ? ` · ${capitalize(s.intent)}` : ''}** · ${new Date(s.ts).toLocaleString('en-US')}\n\n`);
   md.appendMarkdown('**You asked:** ').appendText(s.asked).appendMarkdown('\n\n');
-  if (s.did) md.appendMarkdown('*AI did:* ').appendText(s.did).appendMarkdown('\n\n');
-  for (const p of s.pieces) md.appendMarkdown(`${ICON[p.role]} `).appendText(`${p.path} (+${p.added}/-${p.removed})`).appendMarkdown('  \n');
-  const fixed = fixedStrike(s, strikes);
-  if (fixed) md.appendMarkdown('\n↩ Fixes: ').appendText(fixed.asked);
+  if (did) md.appendMarkdown(fileDid ? '*AI did to this file:* ' : '*AI did:* ').appendText(did).appendMarkdown('\n\n');
   if (s.summaryState === 'pending') md.appendMarkdown('\n\n_Summary pending_');
   return md;
 }
@@ -82,9 +85,9 @@ abstract class Tree implements vscode.TreeDataProvider<Node> {
       item.description = main ? `${path.posix.basename(main.path)} +${main.added}/-${main.removed}${more}` : '';
     }
     item.iconPath = iconPath(this.extUri, strikeClass(s, piece));
-    item.contextValue = 'strike'; // enables "Copy prompt for AI"
-    item.tooltip = strikeTooltip(s, this.workshop.strikes);
-    item.command = { command: 'lapidarius.openTimeline', title: '', arguments: [{ view: 'strike', id: s.id }] };
+    item.contextValue = 'strike'; // enables "Copy"
+    item.tooltip = strikeTooltip(s, piece);
+    item.command = { command: 'lapidarius.openTimeline', title: '', arguments: [{ view: 'strike', id: s.id, piece }] };
     return item;
   }
 }
@@ -100,12 +103,12 @@ export class WorkshopTree extends Tree {
     return workedPieces(this.workshop.strikes).filter(r => (this.workshop.byPiece.get(r.path) ?? []).some(s => visible(s, r.path)));
   }
 
-  /** Totals of every piece inside a Block (subfolders included). */
+  /** Totals of a Block (subfolders included): each prompt that changed its files counts once, like the panel's bar. */
   private blockStats(id: string) {
     const pieces = this.stats().filter(p => inBlock(p.path, id));
+    const strikes = this.workshop.strikes.filter(s => s.pieces.some(p => inBlock(p.path, id) && visible(s, p.path)));
     return {
-      hammer: pieces.reduce((t, p) => t + p.hammer, 0),
-      chisel: pieces.reduce((t, p) => t + p.chisel, 0),
+      ...blockClassCounts(strikes, id),
       last: Math.max(0, ...pieces.map(p => p.last.ts)),
       files: pieces.length,
     };
@@ -127,7 +130,8 @@ export class WorkshopTree extends Tree {
       return [...folders, ...files];
     }
     if (n.k === 'piece') {
-      return (this.workshop.byPiece.get(n.path) ?? []).filter(s => visible(s, n.path)).reverse().map(strike => ({ k: 'strike', strike, piece: n.path }));
+      // Oldest first, like the Piece view of the panel.
+      return (this.workshop.byPiece.get(n.path) ?? []).filter(s => visible(s, n.path)).map(strike => ({ k: 'strike', strike, piece: n.path }));
     }
     return [];
   }
@@ -141,9 +145,7 @@ export class WorkshopTree extends Tree {
         item.id = `block:${n.id}`;
         item.label = blockName(n.id);
         const st = this.blockStats(n.id);
-        item.description = [[st.hammer && `${ICON.hammer}${st.hammer}`, st.chisel && `${ICON.chisel}${st.chisel}`].filter(Boolean).join(' '), st.last && timeAgo(st.last)]
-          .filter(Boolean)
-          .join(' · ');
+        item.description = [pieceCountsText(st), st.last && timeAgo(st.last)].filter(Boolean).join(' · ');
         // The theme's folder icon (resourceUri lets file icon themes pick it).
         item.iconPath = root ? new vscode.ThemeIcon('root-folder') : vscode.ThemeIcon.Folder;
         item.tooltip = `${root?.root ?? n.id} · ${st.files} file${st.files === 1 ? '' : 's'} with history`;
@@ -155,8 +157,7 @@ export class WorkshopTree extends Tree {
         const item = new vscode.TreeItem(this.workshop.uri(n.path), vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `piece:${n.path}`;
         item.label = blockName(n.path);
-        const counts = stats ? [stats.hammer && `${ICON.hammer}${stats.hammer}`, stats.chisel && `${ICON.chisel}${stats.chisel}`].filter(Boolean).join(' ') : '';
-        item.description = [counts, stats && timeAgo(stats.last.ts)].filter(Boolean).join(' · ');
+        item.description = [stats && pieceCountsText(stats), stats && timeAgo(stats.last.ts)].filter(Boolean).join(' · ');
         item.iconPath = vscode.ThemeIcon.File;
         item.tooltip = n.path;
         item.contextValue = 'piece';
@@ -224,51 +225,5 @@ export class SessionsTree extends Tree {
       default:
         return new vscode.TreeItem('');
     }
-  }
-}
-
-/** Explorer badge: number of strikes and the role color of the last one. */
-export class Decorations implements vscode.FileDecorationProvider {
-  private readonly emitter = new vscode.EventEmitter<undefined>();
-  readonly onDidChangeFileDecorations = this.emitter.event;
-  private readonly workshop: Workshop;
-  constructor(workshop: Workshop) {
-    this.workshop = workshop;
-    workshop.onDidChange(() => this.emitter.fire(undefined));
-  }
-  provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-    const piece = this.workshop.piece(uri);
-    if (!piece) return undefined;
-    const list = this.workshop.byPiece.get(piece);
-    if (!list?.length) return undefined;
-    const role = roleIn(list[list.length - 1], piece) ?? 'chisel';
-    const hammers = list.filter(s => roleIn(s, piece) === 'hammer').length;
-    return {
-      badge: list.length > 99 ? '99' : String(list.length),
-      color: new vscode.ThemeColor(`lapidarius.${role}`),
-      tooltip: `Lapidarius: ${ICON.hammer} ${hammers} · ${ICON.chisel} ${list.length - hammers}`,
-    };
-  }
-}
-
-/** CodeLens on the first line: strike counts and the last prompt. Click → the piece's history. */
-export class Lenses implements vscode.CodeLensProvider {
-  private readonly emitter = new vscode.EventEmitter<void>();
-  readonly onDidChangeCodeLenses = this.emitter.event;
-  private readonly workshop: Workshop;
-  constructor(workshop: Workshop) {
-    this.workshop = workshop;
-    workshop.onDidChange(() => this.emitter.fire());
-  }
-  provideCodeLenses(doc: vscode.TextDocument): vscode.CodeLens[] {
-    const piece = this.workshop.piece(doc.uri);
-    if (!piece) return [];
-    const list = this.workshop.byPiece.get(piece);
-    if (!list?.length) return [];
-    const hammers = list.filter(s => roleIn(s, piece) === 'hammer').length;
-    const last = list[list.length - 1];
-    const asked = last.asked.length > 60 ? last.asked.slice(0, 59) + '…' : last.asked;
-    const title = `${ICON.hammer} ${hammers} · ${ICON.chisel} ${list.length - hammers} · last: "${asked}" (${timeAgo(last.ts)})`;
-    return [new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), { title, command: 'lapidarius.openTimeline', arguments: [{ view: 'piece', path: piece }] })];
   }
 }

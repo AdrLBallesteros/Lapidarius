@@ -13,9 +13,10 @@ const readTrace = (root: string, id: string) => readTraceMem(lapDir(root), id);
 
 function session(root: string, sessionId = 'ses-1') {
   const closed: string[] = [];
+  const described: string[] = [];
   const send = (event: string, extra: Partial<HookInput> = {}) =>
-    handleHook({ hook_event_name: event, session_id: sessionId, cwd: root, ...extra }, { onStrike: (_r, id) => closed.push(id) });
-  return { send, closed };
+    handleHook({ hook_event_name: event, session_id: sessionId, cwd: root, ...extra }, { onStrike: (_r, id) => closed.push(id), onSession: m => described.push(m) });
+  return { send, closed, described };
 }
 
 test('prompt with an @mention: hammer on the mentioned piece, chisel on the rest, new file detected', () => {
@@ -69,6 +70,40 @@ test('plan mode: blueprint with the plan text, also when edits follow in the sam
   assert.ok(s.intent);
 });
 
+test('the plan text also comes from the ExitPlanMode response, as Claude Code now sends it', () => {
+  const root = tempProject();
+  const { send } = session(root);
+  send('UserPromptSubmit', { prompt: 'Planifica la paleta', prompt_id: 'p9', permission_mode: 'plan' });
+  // The model calls ExitPlanMode with an empty input; the plan arrives in the tool response.
+  send('PostToolUse', { tool_name: 'ExitPlanMode', tool_input: {}, tool_response: { plan: '# Paleta Océano\n1. Cambiar colores', isAgent: false, filePath: 'C:/x/plan.md' } });
+  send('Stop', {});
+  const [s] = readStrikes(root);
+  assert.equal(s.plan, '# Paleta Océano\n1. Cambiar colores');
+  assert.ok(s.planFile && fs.existsSync(path.join(lapDir(root), s.planFile)));
+});
+
+test('the plan is saved as Markdown in plans/<date>-<slug>.md, with a stable name per strike', () => {
+  const root = tempProject();
+  const { send } = session(root);
+  const plan = (id: string, text: string) => {
+    send('UserPromptSubmit', { prompt: 'Planifica el reseteo', prompt_id: id, permission_mode: 'plan' });
+    send('PostToolUse', { tool_name: 'ExitPlanMode', tool_input: { plan: text } });
+    send('Stop', {});
+  };
+  plan('p1', '# Añadir reseteo de contraseña\n1. Crear reset.ts');
+  const [s] = readStrikes(root);
+  assert.match(s.planFile ?? '', /^plans\/\d{4}-\d{2}-\d{2}-anadir-reseteo-de-contrasena\.md$/);
+  const md = fs.readFileSync(path.join(lapDir(root), s.planFile!), 'utf8');
+  assert.match(md, /1\. Crear reset\.ts/);
+  assert.match(md, /> Planifica el reseteo/);
+  // Another Stop of the same prompt keeps its file; another plan with the same title and day gets "-2".
+  send('Stop', {});
+  plan('p2', '# Añadir reseteo de contraseña\n1. Revisado');
+  const [again, other] = readStrikes(root);
+  assert.equal(again.planFile, s.planFile);
+  assert.equal(other.planFile, s.planFile!.replace(/\.md$/, '-2.md'));
+});
+
 test('/plan prompt is a blueprint; a prompt with no edits and no plan is a question', () => {
   const root = tempProject();
   const { send } = session(root);
@@ -111,7 +146,7 @@ test('files outside the project are not recorded as pieces', () => {
 
 test('context for Claude: index on session start and timeline when reading a piece', () => {
   const root = tempProject();
-  const { send } = session(root);
+  const { send, described } = session(root);
   const a = write(root, 'a.ts', 'x\n');
   send('UserPromptSubmit', { prompt: 'Arregla el bug de a.ts', prompt_id: 'p3' });
   fs.writeFileSync(a, 'y\n');
@@ -121,6 +156,10 @@ test('context for Claude: index on session start and timeline when reading a pie
   const start = JSON.parse(send('SessionStart', { prompt: undefined }) ?? '{}');
   assert.match(start.hookSpecificOutput.additionalContext, /Arregla el bug de a\.ts/);
   assert.match(start.hookSpecificOutput.additionalContext, /what the user asked/);
+  // Every session start refreshes the Project description, except a compaction in the middle of one.
+  assert.deepEqual(described, [lapDir(root)]);
+  send('SessionStart', { source: 'compact' });
+  assert.equal(described.length, 1);
   const read = JSON.parse(send('PostToolUse', { tool_name: 'Read', tool_input: { file_path: a } }) ?? '{}');
   assert.equal(read.hookSpecificOutput.hookEventName, 'PostToolUse');
   assert.match(read.hookSpecificOutput.additionalContext, /#p3/);
@@ -148,7 +187,7 @@ test('CLI skill: session summary, file history and signal to open the bar', () =
   const summary = run(['skill', 'ses-now', ''], root);
   assert.match(summary, /Prompt from this session/);
   assert.doesNotMatch(summary, /another session/);
-  assert.match(summary, /⚒️/);
+  assert.match(summary, /🔨/);
   assert.ok(fs.existsSync(signal));
 
   fs.rmSync(signal);

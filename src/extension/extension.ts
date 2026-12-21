@@ -2,10 +2,11 @@ import { spawn } from 'node:child_process';
 import * as vscode from 'vscode';
 import { strikeBrief } from '../core/context.ts';
 import { CLASS_DESCRIPTION, CLASS_LABEL, ICON, KLASSES, type Klass } from '../core/model.ts';
+import { backfillPlans } from '../core/store.ts';
 import type { Strike } from '../core/types.ts';
 import { Panel, type Route } from './panel.ts';
 import { enableFolder, folderEnabled, foldersAsBlocks, hookPath, prepareMachine, prepareMemory, resolveMemory } from './setup.ts';
-import { Decorations, Lenses, SessionsTree, WorkshopTree, filter } from './views.ts';
+import { SessionsTree, WorkshopTree, filter } from './views.ts';
 import { Workshop } from './workshop.ts';
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -33,6 +34,8 @@ export function activate(context: vscode.ExtensionContext): void {
       const enabled = enabledBlocks();
       for (const b of enabled) enableFolder(b.root, mem);
       if (enabled.length) prepareMemory(mem, enabled);
+      // Plans recorded before they were saved as Markdown get their file once.
+      backfillPlans(mem);
       workshop.reload();
       describeProjectIfMissing(workshop);
     } catch (err) {
@@ -113,8 +116,6 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidChangeWorkspaceFolders(offerNewFolders),
     vscode.window.createTreeView('lapidarius.workshop', { treeDataProvider: workshopTree, showCollapseAll: true }),
     vscode.window.createTreeView('lapidarius.sessions', { treeDataProvider: sessionsTree, showCollapseAll: true }),
-    vscode.window.registerFileDecorationProvider(new Decorations(workshop)),
-    vscode.languages.registerCodeLensProvider({ scheme: 'file' }, new Lenses(workshop)),
     vscode.commands.registerCommand('lapidarius.enable', enable),
     vscode.commands.registerCommand('lapidarius.openTimeline', (route?: Route) => panel.show(route)),
     vscode.commands.registerCommand('lapidarius.openPiece', (uri?: vscode.Uri) => {
@@ -139,7 +140,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // Context menu of a prompt in Sessions or Workshop: VS Code passes the tree node.
     vscode.commands.registerCommand('lapidarius.copyStrike', async (node?: { strike?: Strike }) => {
       if (!node?.strike) return;
-      await vscode.env.clipboard.writeText(strikeBrief(node.strike));
+      await vscode.env.clipboard.writeText(strikeBrief(node.strike, workshop.mem));
       vscode.window.setStatusBarMessage('Lapidarius: prompt copied for AI', 3000);
     }),
   );

@@ -17,6 +17,8 @@ export class Workshop implements vscode.Disposable {
   blocks: Block[] = [];
   /** The Project description without Lapidarius' markers. */
   description: string | undefined;
+  /** When project.md last changed (a manual edit counts too). */
+  describedAt: number | undefined;
   /** Whether project.md already has the section Lapidarius generates. */
   hasAutoDescription = false;
   private readonly emitter = new vscode.EventEmitter<void>();
@@ -52,8 +54,11 @@ export class Workshop implements vscode.Disposable {
     this.strikes = project?.strikes ?? [];
     this.byPiece = indexByPiece(this.strikes);
     let raw: string | undefined;
+    this.describedAt = undefined;
     try {
-      raw = this.mem ? fs.readFileSync(path.join(this.mem, 'project.md'), 'utf8') : undefined;
+      const file = this.mem && path.join(this.mem, 'project.md');
+      raw = file ? fs.readFileSync(file, 'utf8') : undefined;
+      if (file) this.describedAt = fs.statSync(file).mtimeMs;
     } catch {
       raw = undefined;
     }

@@ -51,12 +51,19 @@ header {
   top: 0;
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
+  flex-direction: column;
+  gap: 8px;
   padding: 10px 24px;
   background: var(--vscode-editor-background);
   border-bottom: 1px solid var(--border);
+}
+/* Row 1: brand on the left, legend on the right (it wraps below on narrow panels). Row 2: the breadcrumbs. */
+.header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
 }
 .brand {
   font-weight: 700;
@@ -66,24 +73,53 @@ header {
   align-items: center;
   gap: 6px;
 }
+/* The activity bar icon, painted with the header's text color through a mask (an <img> cannot use currentColor). */
+.brand-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  background-color: currentColor;
+  mask: center / contain no-repeat;
+  -webkit-mask: center / contain no-repeat;
+}
 .crumbs {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 1;
   min-width: 0;
   color: var(--dim);
+}
+/* One line: folders and the file keep their width; only the strike title shrinks to "…". */
+.crumbs .link {
+  flex: none;
+  white-space: nowrap;
 }
 .crumbs .current {
   color: var(--vscode-foreground);
   font-weight: 600;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .legend {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  font-size: 0.9em;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.legend-item.c-blueprint strong { color: var(--blueprint); }
+.legend-item.c-hammer strong { color: var(--hammer); }
+.legend-item.c-chisel strong { color: var(--chisel); }
+.legend-item.c-question strong { color: var(--question); }
+.legend .hint {
   color: var(--dim);
   font-size: 0.9em;
 }
@@ -174,8 +210,42 @@ details.card summary {
 .i-create { border-color: var(--create); }
 .i-fix { border-color: var(--fix); }
 .i-adjust { border-color: var(--adjust); }
-.fix-text { color: var(--fix); }
 .chip.pending { border-style: dashed; color: var(--dim); }
+
+/* ── Project description ── */
+.project .about {
+  font-size: 1.05em;
+  line-height: 1.5;
+  margin: 10px 0 8px;
+}
+.project .stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.project .stack .chip { margin-left: 0; }
+.project h3 {
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  margin: 16px 0 6px;
+}
+.project p { margin: 4px 0; line-height: 1.45; }
+.project ul { margin: 4px 0; padding-left: 20px; line-height: 1.45; }
+.project code { font-family: var(--vscode-editor-font-family); }
+.structure {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  gap: 4px 16px;
+}
+.structure .full { grid-column: 1 / -1; }
+.project .updated {
+  margin-top: 14px;
+  font-size: 0.85em;
+  color: var(--dim);
+}
 
 .meta {
   display: flex;
@@ -193,11 +263,6 @@ details.card summary {
 .did {
   color: var(--dim);
   margin-top: 4px;
-}
-.fixes {
-  display: block;
-  margin-top: 6px;
-  color: var(--fix);
 }
 .lines .add { color: var(--create); }
 .lines .del { color: var(--fix); }
@@ -338,8 +403,11 @@ details.card summary {
 .node.c-question { border-color: var(--question); }
 .node:hover,
 .node.active {
-  transform: scale(1.18);
-  box-shadow: 0 0 0 3px var(--vscode-focusBorder);
+  transform: scale(1.2);
+  /* A gap in the background color, then a ring in the text color: it stands out on any
+     theme and is not confused with a type color (the focus blue is close to Blueprint's). */
+  box-shadow: 0 0 0 3px var(--vscode-editor-background), 0 0 0 5px var(--vscode-foreground);
+  z-index: 1;
 }
 .preview {
   text-align: left;
@@ -347,15 +415,6 @@ details.card summary {
 }
 .preview:hover {
   border-color: var(--vscode-focusBorder);
-}
-.pieces-mini {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 6px;
-  font-family: var(--vscode-editor-font-family);
-  font-size: 0.9em;
-  color: var(--dim);
 }
 
 /* ── Pieces map ── */
@@ -388,8 +447,10 @@ details.card summary {
   overflow: hidden;
   background: rgba(128, 128, 128, 0.12);
 }
+.seg.blueprint { background: var(--blueprint); }
 .seg.hammer { background: var(--hammer); }
 .seg.chisel { background: var(--chisel); }
+.seg.question { background: var(--question); }
 .row .count {
   color: var(--dim);
   font-variant-numeric: tabular-nums;
@@ -447,6 +508,14 @@ details.card summary {
 }
 .step.c-hammer .rail { border-color: var(--hammer); }
 .step.c-chisel .rail { border-color: var(--chisel); }
+.step.c-blueprint .rail { border-color: var(--blueprint); }
+button.asked {
+  display: block;
+}
+.plan-steps {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
 .step-card:hover {
   border-color: var(--vscode-focusBorder);
 }

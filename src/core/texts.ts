@@ -15,6 +15,8 @@ export const TX = {
   asked: 'Asked',
   did: 'Did',
   plan: 'Plan',
+  planFile: 'Plan file',
+  planSteps: 'Plan steps',
   trace: 'Trace (diff)',
   fixes: 'fixes',
   kinds: { blueprint: 'blueprint (plan mode)', question: 'question (no file changes)', work: 'work' },

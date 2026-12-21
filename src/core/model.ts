@@ -78,6 +78,7 @@ export function fixedStrike(strike: Strike, strikes: Strike[]): Strike | undefin
 
 export interface PieceStats {
   path: string;
+  blueprint: number;
   hammer: number;
   chisel: number;
   last: Strike;
@@ -87,15 +88,13 @@ export interface PieceStats {
 export function workedPieces(strikes: Strike[]): PieceStats[] {
   const out: PieceStats[] = [];
   for (const [path, list] of indexByPiece(strikes)) {
-    let hammer = 0;
-    let chisel = 0;
-    for (const s of list) {
-      if (roleIn(s, path) === 'hammer') hammer++;
-      else chisel++;
-    }
-    out.push({ path, hammer, chisel, last: list[list.length - 1] });
+    const n = { blueprint: 0, hammer: 0, chisel: 0 };
+    for (const s of list) n[strikeClass(s, path) as keyof typeof n]++;
+    out.push({ path, ...n, last: list[list.length - 1] });
   }
-  return out.sort((a, b) => b.hammer * 3 + b.chisel - (a.hammer * 3 + a.chisel) || b.last.ts - a.last.ts);
+  // A plan that changed a piece weighs like a hammer.
+  const weight = (p: PieceStats) => (p.blueprint + p.hammer) * 3 + p.chisel;
+  return out.sort((a, b) => weight(b) - weight(a) || b.last.ts - a.last.ts);
 }
 
 export function oneLine(text: string, max: number): string {
@@ -118,7 +117,7 @@ export function timeAgo(ts: number, now = Date.now()): string {
 /** The four visible classes: two strike kinds without file changes and the two roles of a piece. */
 export type Klass = 'blueprint' | 'question' | Role;
 export const KLASSES: Klass[] = ['blueprint', 'hammer', 'chisel', 'question'];
-export const ICON: Record<Klass, string> = { blueprint: '📐', hammer: '⚒️', chisel: '💥', question: '❓' };
+export const ICON: Record<Klass, string> = { blueprint: '🗺️', hammer: '🔨', chisel: '🪛', question: '❓' };
 export const CLASS_LABEL: Record<Klass, string> = { blueprint: 'Blueprint', hammer: 'Hammer', chisel: 'Chisel', question: 'Question' };
 export const CLASS_DESCRIPTION: Record<Klass, string> = {
   blueprint: 'Plan mode (/plan) was used',
@@ -127,8 +126,12 @@ export const CLASS_DESCRIPTION: Record<Klass, string> = {
   question: 'Informational prompt: no file changes, no plan',
 };
 
-/** Class of a strike: inside a piece, its role there; otherwise blueprint/question by kind, or hammer. */
+/**
+ * Class of a strike: a Blueprint is always a blueprint, also in the pieces it changed.
+ * Otherwise, inside a piece, its role there; outside, question by kind, or hammer.
+ */
 export function strikeClass(strike: Strike, path?: string): Klass {
+  if (strike.kind === 'blueprint') return 'blueprint';
   const role = path ? roleIn(strike, path) : undefined;
   if (role) return role;
   return strike.kind === 'work' ? 'hammer' : strike.kind;
@@ -136,18 +139,42 @@ export function strikeClass(strike: Strike, path?: string): Klass {
 
 export const strikeIcon = (strike: Strike, path?: string): string => ICON[strikeClass(strike, path)];
 
-/** Blueprint and question count strikes; hammer and chisel count file changes (a strike may have several). */
+/**
+ * Blueprint and question count strikes; hammer and chisel count the file changes of the
+ * other strikes (one may have several). A Blueprint's file changes count only as its 🗺️.
+ */
 export function classCounts(strikes: Strike[]): Record<Klass, number> {
   const out: Record<Klass, number> = { blueprint: 0, hammer: 0, chisel: 0, question: 0 };
   for (const s of strikes) {
     if (s.kind !== 'work') out[s.kind]++;
-    for (const p of s.pieces) out[p.role]++;
+    else for (const p of s.pieces) out[p.role]++;
   }
   return out;
 }
 
-/** "📐1 ⚒️3 💥2 ❓2", leaving out zeros. */
+/**
+ * One class per prompt inside a Block (a folder at any level): a prompt is a hammer there if it
+ * hammered a file of the Block (or changed none of them), else a chisel. The counts add up to
+ * the number of prompts, unlike the per-file counts of workedPieces().
+ */
+export function blockClassCounts(strikes: Strike[], block: string): Record<Klass, number> {
+  const out: Record<Klass, number> = { blueprint: 0, hammer: 0, chisel: 0, question: 0 };
+  for (const s of strikes) {
+    if (s.kind !== 'work') out[s.kind]++;
+    else {
+      const inside = s.pieces.filter(p => inBlock(p.path, block));
+      out[inside.length && inside.every(p => p.role === 'chisel') ? 'chisel' : 'hammer']++;
+    }
+  }
+  return out;
+}
+
+/** "🗺️1 🔨3 🪛2 ❓2", leaving out zeros. */
 export const countsText = (c: Record<Klass, number>): string =>
   KLASSES.filter(k => c[k])
     .map(k => `${ICON[k]}${c[k]}`)
     .join(' ');
+
+/** A piece's counts, "🗺️1 🔨2", leaving out zeros. */
+export const pieceCountsText = (p: Pick<PieceStats, 'blueprint' | 'hammer' | 'chisel'>): string =>
+  countsText({ blueprint: p.blueprint, hammer: p.hammer, chisel: p.chisel, question: 0 });

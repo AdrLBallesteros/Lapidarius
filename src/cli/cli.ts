@@ -48,7 +48,7 @@ export function run(argv: string[], cwd: string): string {
   const arg = rest.join(' ').trim();
   const history = (file: string) => {
     const piece = resolvePiece(file, cwd, project);
-    return Array.isArray(piece) ? piece.map(p => pieceHistory(p, strikes)).join('\n\n') : pieceHistory(piece, strikes);
+    return Array.isArray(piece) ? piece.map(p => pieceHistory(p, strikes, mem)).join('\n\n') : pieceHistory(piece, strikes, mem);
   };
   switch (cmd) {
     case 'skill': {
@@ -57,13 +57,13 @@ export function run(argv: string[], cwd: string): string {
       fs.writeFileSync(path.join(mem, 'open'), String(Date.now()));
       const [sessionId = '', ...file] = rest;
       const target = file.join(' ').trim();
-      return target ? history(target) : sessionSummary(sessionId.trim(), strikes);
+      return target ? history(target) : sessionSummary(sessionId.trim(), strikes, mem);
     }
     case 'piece':
       return arg ? history(arg) : TX.usage;
     case 'strike': {
       const s = strikes.find(x => x.id === arg.replace(/^#/, ''));
-      return s ? strikeDetail(s, readTrace(mem, s.id)) : TX.noStrike(arg);
+      return s ? strikeDetail(s, readTrace(mem, s.id), mem) : TX.noStrike(arg);
     }
     case 'latest':
       return projectIndex(strikes, undefined, Number(arg) || 10, project.blocks) || TX.noPiece('*');

@@ -1,13 +1,15 @@
 import { randomBytes } from 'node:crypto';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { Workshop } from './workshop.ts';
 
-export type Route = { view: 'project' } | { view: 'block'; name: string } | { view: 'piece'; path: string } | { view: 'strike'; id: string };
+export type Route = { view: 'project' } | { view: 'block'; name: string } | { view: 'piece'; path: string } | { view: 'strike'; id: string; piece?: string };
 
 /** Messages the webview sends. */
 type FromWebview =
   | { type: 'ready' }
-  | { type: 'openFile'; path: string };
+  | { type: 'openFile'; path: string }
+  | { type: 'openPlan'; file: string };
 
 /** Timeline panel (Project → Block → Piece → Strike). There is only one and it is reused. */
 export class Panel {
@@ -34,7 +36,9 @@ export class Panel {
       retainContextWhenHidden: true,
       localResourceRoots: [vscode.Uri.joinPath(this.extUri, 'dist'), vscode.Uri.joinPath(this.extUri, 'media')],
     }));
-    panel.iconPath = vscode.Uri.joinPath(this.extUri, 'media', 'icons', 'hammer.svg');
+    // The activity bar icon; a tab cannot use currentColor, so it has a copy per theme kind.
+    const tab = (kind: string) => vscode.Uri.joinPath(this.extUri, 'media', 'icons', `lapidarius-${kind}.svg`);
+    panel.iconPath = { light: tab('light'), dark: tab('dark') };
     panel.webview.html = this.html(panel.webview);
     panel.onDidDispose(() => (this.panel = undefined));
     panel.webview.onDidReceiveMessage((msg: FromWebview) => this.receive(msg));
@@ -49,6 +53,16 @@ export class Panel {
       case 'openFile':
         void vscode.window.showTextDocument(this.workshop.uri(msg.path), { viewColumn: vscode.ViewColumn.Beside });
         break;
+      case 'openPlan': {
+        // The webview is a trust boundary: only Markdown files inside <memory>/plans are opened.
+        if (!this.workshop.mem || typeof msg.file !== 'string') break;
+        const plans = path.join(this.workshop.mem, 'plans');
+        const file = path.resolve(this.workshop.mem, msg.file);
+        const rel = path.relative(plans, file);
+        if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !file.toLowerCase().endsWith('.md')) break;
+        void vscode.commands.executeCommand('markdown.showPreviewToSide', vscode.Uri.file(file));
+        break;
+      }
     }
   }
 
@@ -59,8 +73,10 @@ export class Panel {
       type: 'data',
       strikes: this.workshop.strikes,
       description: this.workshop.description ?? null,
+      describedAt: this.workshop.describedAt ?? null,
       blocks: this.workshop.blocks.map(b => ({ name: b.name, root: b.root })),
       icons: { blueprint: icon('blueprint'), hammer: icon('hammer'), chisel: icon('chisel'), question: icon('question') },
+      brand: icon('lapidarius'),
     });
   }
 

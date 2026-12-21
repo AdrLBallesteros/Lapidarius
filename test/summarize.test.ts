@@ -35,3 +35,15 @@ test('the prompt marks content as data and keeps each summary in its source lang
   assert.match(p, /"did" and the "pieces" lines in the same language as <assistant_final_message>/);
   assert.doesNotMatch(p, /Write in (English|Spanish)/);
 });
+
+test('a plan gets up to 6 redacted bullets, asked for only when there is a plan', () => {
+  const planned: Strike = { ...strike, kind: 'blueprint', plan: '# Plan\n1. Do X' };
+  assert.match(summaryPrompt(planned, undefined), /"plan": array/);
+  assert.doesNotMatch(summaryPrompt(strike, undefined), /"plan": array/);
+  const bullets = ['a', 'b', '', 7, 'token = "sk-abcdefghijklmnopqrstuvwxyz123456"', 'c', 'd', 'e'];
+  const r = parseSummary(JSON.stringify({ asked: 'A', did: 'D', plan: bullets }), planned);
+  assert.equal(r?.plan?.length, 6);
+  assert.doesNotMatch(r!.plan!.join(' '), /sk-abc/);
+  assert.deepEqual(applySummary(planned, r!).planSteps, r!.plan);
+  assert.equal(parseSummary(JSON.stringify({ asked: 'A', did: 'D', plan: ['x'] }), strike)?.plan, undefined);
+});

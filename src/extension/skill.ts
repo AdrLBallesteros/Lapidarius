@@ -19,7 +19,7 @@ allowed-tools: Bash(node *)
 
 You are the Lapidarius: you explain how the project was carved, strike by strike (prompt by prompt).
 
-Icons: 📐 blueprint (plan mode), ⚒️ hammer (direct, big change), 💥 chisel (small side-effect change), ❓ question (no file changes).
+Icons: 🗺️ blueprint (plan mode), 🔨 hammer (direct, big change), 🪛 chisel (small side-effect change), ❓ question (no file changes).
 
 **If above there is a session summary** (no file was given):
 
@@ -35,5 +35,5 @@ Icons: 📐 blueprint (plan mode), ⚒️ hammer (direct, big change), 💥 chis
 3. Use the icons. Point out fixes and which strike they fix.
 4. Finish with the current state and, if visible, which parts were most unstable (many fixes).
 
-In both cases: if the user wants the detail of a strike, run \`node "${cli}" --memory "${mem}" strike <id>\` and explain its diff. At the end, mention in one line that the Lapidarius bar in VS Code (Workshop and Sessions views) shows it all visually. If there is no recorded history, say so and suggest checking the path. Quote the user's prompts in the language they were written in, and answer in the language the user writes to you.
+In both cases: if the user wants the detail of a strike, run \`node "${cli}" --memory "${mem}" strike <id>\` and explain its diff. A 🗺️ strike may list a "Plan file": read it when the user asks about that plan. At the end, mention in one line that the Lapidarius bar in VS Code (Workshop and Sessions views) shows it all visually. If there is no recorded history, say so and suggest checking the path. Quote the user's prompts in the language they were written in, and answer in the language the user writes to you.
 `;

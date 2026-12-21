@@ -2,7 +2,7 @@
   "name": "lapidarius",
   "displayName": "Lapidarius",
   "description": "Visual memory of what you asked your AI: every prompt, the files it shaped and how, across sessions.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "lapidarius",
   "license": "MIT",
   "repository": {
@@ -96,7 +96,7 @@
       },
       {
         "command": "lapidarius.copyStrike",
-        "title": "Copy prompt for AI",
+        "title": "Copy",
         "category": "Lapidarius",
         "icon": "$(copy)"
       }
